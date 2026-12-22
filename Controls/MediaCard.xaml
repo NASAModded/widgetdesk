@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="WidgetDesk.Controls.MediaCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="Transparent" Padding="16" ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border
+            Width="96"
+            Height="96"
+            CornerRadius="8"
+            Background="{ThemeResource ControlFillColorSecondaryBrush}"
+            VerticalAlignment="Center">
+            <Grid>
+                <FontIcon
+                    x:Name="ArtPlaceholder"
+                    Glyph="&#xE8D6;"
+                    FontSize="26"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Image x:Name="Art" Stretch="UniformToFill" Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" RowSpacing="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="TitleText" Style="{StaticResource WidgetTitle}" Text="Nothing playing" />
+            <TextBlock x:Name="ArtistText" Grid.Row="1" Style="{StaticResource WidgetCaption}" Text="Start playback in any app" />
+
+            <StackPanel Grid.Row="3" Spacing="6">
+                <ProgressBar
+                    x:Name="Progress"
+                    Height="2"
+                    Minimum="0"
+                    Maximum="100"
+                    Value="0"
+                    IsHitTestVisible="False"
+                    Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                    Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
+
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Left">
+                        <Button
+                            Style="{StaticResource WidgetIconButton}"
+                            AutomationProperties.Name="Previous track"
+                            ToolTipService.ToolTip="Previous"
+                            Click="Previous_Click">
+                            <FontIcon Glyph="&#xE892;" FontSize="12" />
+                        </Button>
+                        <Button
+                            Style="{StaticResource WidgetPlayButton}"
+                            AutomationProperties.Name="Play or pause"
+                            ToolTipService.ToolTip="Play or pause"
+                            Click="PlayPause_Click">
+                            <FontIcon x:Name="PlayGlyph" Glyph="&#xE768;" FontSize="12" />
+                        </Button>
+                        <Button
+                            Style="{StaticResource WidgetIconButton}"
+                            AutomationProperties.Name="Next track"
+                            ToolTipService.ToolTip="Next"
+                            Click="Next_Click">
+                            <FontIcon Glyph="&#xE893;" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+
+                    <TextBlock
+                        x:Name="SourceText"
+                        Style="{StaticResource WidgetCaption}"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Right"
+                        MaxWidth="88"
+                        Text="" />
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

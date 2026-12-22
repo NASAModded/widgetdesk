@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MacroTests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Services\MacroService.cs" Link="MacroService.cs" />
+    <Compile Include="..\..\Services\AppSettings.cs" Link="AppSettings.cs" />
+    <Compile Include="..\..\Services\WidgetDefaults.cs" Link="WidgetDefaults.cs" />
+  </ItemGroup>
+</Project>

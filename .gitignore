@@ -1,0 +1,18 @@
+# Build output
+bin/
+obj/
+dist/
+artifacts/
+
+# IDE / user files
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# Logs and local files
+*.log
+*.tmp
+Thumbs.db
+.DS_Store

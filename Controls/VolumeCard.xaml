@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="WidgetDesk.Controls.VolumeCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="Transparent" Padding="16" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <TextBlock Text="Volume" Style="{StaticResource WidgetTitle}" />
+            <TextBlock
+                x:Name="DeviceText"
+                Style="{StaticResource WidgetCaption}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                MaxWidth="190"
+                Text="" />
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                x:Name="MuteButton"
+                Style="{StaticResource WidgetIconButton}"
+                AutomationProperties.Name="Mute"
+                ToolTipService.ToolTip="Mute"
+                Click="Mute_Click">
+                <FontIcon x:Name="MuteGlyph" Glyph="&#xE74F;" FontSize="14" />
+            </Button>
+
+            <Slider
+                x:Name="MasterSlider"
+                Grid.Column="1"
+                Minimum="0"
+                Maximum="100"
+                StepFrequency="1"
+                VerticalAlignment="Center"
+                ValueChanged="Master_ValueChanged" />
+
+            <TextBlock
+                x:Name="MasterText"
+                Grid.Column="2"
+                Style="{StaticResource WidgetCaption}"
+                Width="38"
+                TextAlignment="Right"
+                VerticalAlignment="Center"
+                Text="0%" />
+        </Grid>
+
+        <StackPanel x:Name="SessionPanel" Grid.Row="2" Spacing="2" />
+    </Grid>
+</UserControl>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="WidgetDesk.Controls.WeatherCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="Transparent" Padding="16" RowSpacing="2">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <TextBlock
+                x:Name="PlaceText"
+                Style="{StaticResource WidgetCaption}"
+                VerticalAlignment="Center"
+                Margin="0,0,36,0"
+                Text="Locating…" />
+            <Button
+                x:Name="SettingsButton"
+                Style="{StaticResource WidgetIconButton}"
+                HorizontalAlignment="Right"
+                AutomationProperties.Name="Weather settings"
+                ToolTipService.ToolTip="Weather settings"
+                Click="Settings_Click">
+                <FontIcon Glyph="&#xE713;" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <StackPanel
+            Grid.Row="1"
+            Orientation="Horizontal"
+            Spacing="8"
+            VerticalAlignment="Center">
+            <TextBlock x:Name="GlyphText" FontSize="24" Text="&#x2601;" VerticalAlignment="Center" />
+            <TextBlock x:Name="TempText" Style="{StaticResource WidgetTemperature}" Text="--°" />
+        </StackPanel>
+
+        <TextBlock
+            x:Name="DescText"
+            Grid.Row="2"
+            Style="{StaticResource WidgetBody}"
+            VerticalAlignment="Top"
+            Text="Fetching weather…" />
+
+        <TextBlock
+            x:Name="RangeText"
+            Grid.Row="3"
+            Style="{StaticResource WidgetCaption}"
+            Text="" />
+    </Grid>
+</UserControl>

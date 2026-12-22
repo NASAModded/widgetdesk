@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="WidgetDesk.Controls.AiCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="Transparent" Padding="16" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <TextBlock Text="Ask AI" Style="{StaticResource WidgetTitle}" />
+            <TextBlock
+                x:Name="StatusText"
+                Style="{StaticResource WidgetCaption}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                MaxWidth="180"
+                Text="" />
+        </Grid>
+
+        <ScrollViewer
+            x:Name="AnswerScroll"
+            Grid.Row="1"
+            VerticalScrollBarVisibility="Auto"
+            VerticalScrollMode="Auto">
+            <RichTextBlock
+                x:Name="AnswerBlock"
+                TextWrapping="Wrap"
+                FontFamily="Segoe UI Variable Text"
+                FontSize="14"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBox
+                x:Name="PromptBox"
+                PlaceholderText="Ask anything…"
+                KeyDown="Prompt_KeyDown" />
+
+            <Button
+                x:Name="SendButton"
+                Grid.Column="1"
+                Style="{StaticResource WidgetIconButton}"
+                AutomationProperties.Name="Send"
+                ToolTipService.ToolTip="Send"
+                Click="Send_Click">
+                <FontIcon Glyph="&#xE724;" FontSize="14" />
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>
