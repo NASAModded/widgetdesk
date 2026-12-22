@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve and verify version
+        id: version
+        shell: pwsh
+        run: |
+          $errorActionPreference = 'Stop'
+          $csproj = Get-Content -Raw -LiteralPath WidgetDesk.csproj
+          $match = [regex]::Match($csproj, '<Version>\s*([^<]+?)\s*</Version>')
+          if (-not $match.Success) { throw 'Could not read <Version> from WidgetDesk.csproj' }
+          $version = $match.Groups[1].Value.Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid <Version> in WidgetDesk.csproj: $version" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match WidgetDesk.csproj version v$version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "WidgetDesk version: $version"
+
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          if (-not $iscc) {
+            Write-Host 'Inno Setup not found; installing with Chocolatey...'
+            choco install innosetup --version=6.7.3 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { choco install innosetup -y --no-progress }
+            $iscc = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+            if (-not $iscc) {
+              $found = Get-Command iscc -ErrorAction SilentlyContinue
+              if ($found) { $iscc = $found.Source }
+            }
+          }
+          if (-not $iscc) { throw 'ISCC.exe not found after installation' }
+          "ISCC_PATH=$iscc" >> $env:GITHUB_ENV
+          Write-Host "Using $iscc"
+
+      - name: Test, publish and build installer
+        shell: pwsh
+        run: ./installer/build-installer.ps1
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WidgetDesk-${{ steps.version.outputs.version }}
+          path: |
+            artifacts/WidgetDesk-Setup-${{ steps.version.outputs.version }}.exe
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = "${{ steps.version.outputs.version }}"
+          $setup = "artifacts/WidgetDesk-Setup-$version.exe"
+          $hash = (Get-Content -Raw -LiteralPath artifacts/SHA256SUMS.txt).Trim().Split(' ')[0]
+
+          $notes = (@(
+            "## WidgetDesk $version",
+            "",
+            "Acrylic desktop widgets for Windows 11 with stacking, AI and automatic updates.",
+            "",
+            "### Install",
+            "- Download **WidgetDesk-Setup-$version.exe** and run it. It installs per-user in ``%LOCALAPPDATA%\Programs\WidgetDesk`` and needs no administrator rights.",
+            "- Installer SHA-256: ``$hash`` (also in ``SHA256SUMS.txt``).",
+            "- The installer is not code-signed yet, so SmartScreen may warn about an unknown publisher. Choose **More info** and then **Run anyway** if you trust this repository.",
+            "",
+            "### Automatic updates",
+            "WidgetDesk checks for a newer release shortly after launch and every 6 hours. It downloads the installer, verifies its SHA-256, installs silently and restarts. Turn this off in **Widget settings** under **Automatic updates**.",
+            "",
+            "**Commits:** https://github.com/NASAModded/widgetdesk/commits/$tag"
+          ) -join "`n")
+          [System.IO.File]::WriteAllText("release-notes.md", $notes + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
+          gh release create $tag $setup artifacts/SHA256SUMS.txt `
+            --title "WidgetDesk $version" `
+            --notes-file release-notes.md `
+            --verify-tag `
+            --latest

@@ -34,10 +34,11 @@ public partial class App : Application
             return;
         }
 
-        var fromStartup = Environment.GetCommandLineArgs()
-            .Any(a => string.Equals(a, "--startup", StringComparison.OrdinalIgnoreCase));
+        var commandLine = Environment.GetCommandLineArgs();
+        var fromStartup = commandLine.Any(a => string.Equals(a, "--startup", StringComparison.OrdinalIgnoreCase));
+        var openSettings = commandLine.Any(a => string.Equals(a, "--settings", StringComparison.OrdinalIgnoreCase));
 
         _shell = new WidgetShell();
-        _shell.Start(fromStartup);
+        _shell.Start(fromStartup, openSettings);
     }
 }

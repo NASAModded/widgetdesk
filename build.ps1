@@ -1,7 +1,8 @@
 # Builds WidgetDesk, publishes a self-contained build, and installs it per-user.
 param(
     [switch]$NoInstall,
-    [string]$OutDir
+    [string]$OutDir,
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,8 +26,13 @@ $target = if ($OutDir) { $OutDir }
 
 if (Test-Path $target) { Remove-Item $target -Recurse -Force }
 
+$versionArgs = @()
+if ($Version) {
+    $versionArgs = @("-p:Version=$Version", "-p:AssemblyVersion=$Version.0", "-p:FileVersion=$Version.0")
+}
+
 & $dotnet publish (Join-Path $root "WidgetDesk.csproj") `
-    -c Release -p:Platform=x64 -o $target -v q -nologo
+    -c Release -p:Platform=x64 -o $target -v q -nologo @versionArgs
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
 if (-not $NoInstall -and -not $OutDir) {

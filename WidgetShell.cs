@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -67,11 +68,15 @@ public sealed class WidgetShell
     private readonly DispatcherQueueTimer _audioTick;
     private readonly DispatcherQueueTimer _trim;
     private readonly DispatcherQueueTimer _guard;
+    private readonly DispatcherQueueTimer _updateCheck;
     private readonly DispatcherQueue _dispatcher;
+    private readonly HttpClient _http = UpdateService.CreateHttpClient();
+    private readonly SemaphoreSlim _updateGate = new(1, 1);
 
     private TrayIcon? _tray;
     private SettingsWindow? _settingsWindow;
     private bool _closing;
+    private bool _updateInstalling;
     private bool _mediaBusy;
     private bool _audioBusy;
     private readonly uint _ourPid = (uint)Environment.ProcessId;
@@ -130,6 +135,10 @@ public sealed class WidgetShell
             TrackForeground();
             RestoreDesktopWindows();
         };
+
+        _updateCheck = queue.CreateTimer();
+        _updateCheck.Interval = TimeSpan.FromHours(6);
+        _updateCheck.Tick += async (_, _) => await AutoUpdateTickAsync();
     }
 
     private IEnumerable<WidgetWindow> Widgets
@@ -147,7 +156,7 @@ public sealed class WidgetShell
         }
     }
 
-    public async void Start(bool fromStartup)
+    public async void Start(bool fromStartup, bool openSettings = false)
     {
         try
         {
@@ -164,14 +173,21 @@ public sealed class WidgetShell
             _audioTick.Start();
             _trim.Start();
             _guard.Start();
+            _updateCheck.Start();
 
             _ = RefreshWeatherAsync(showLoading: true);
             _ = WeatherLoopAsync();
             _ = UpdateMediaAsync();
             _ = RefreshAudioAsync();
+            _ = AutoUpdateStartupAsync();
+
+            if (openSettings)
+            {
+                OpenSettings();
+            }
 
             var r = _clockWindow.GetScreenRect();
-            Log.Write($"started: clock at {r.Left},{r.Top} (acrylic={AcrylicBackdrop.IsSupported})");
+            Log.Write($"started v{UpdateService.CurrentVersionText}: clock at {r.Left},{r.Top} (acrylic={AcrylicBackdrop.IsSupported})");
         }
         catch (Exception ex)
         {
@@ -283,6 +299,10 @@ public sealed class WidgetShell
         var refresh = new MenuFlyoutItem { Text = "Refresh weather" };
         refresh.Click += (_, _) => _ = RefreshWeatherAsync(showLoading: true);
         flyout.Items.Add(refresh);
+
+        var updates = new MenuFlyoutItem { Text = "Check for updates\u2026" };
+        updates.Click += (_, _) => OpenSettings(checkUpdates: true);
+        flyout.Items.Add(updates);
 
         flyout.Items.Add(new MenuFlyoutSeparator());
 
@@ -1178,6 +1198,9 @@ public sealed class WidgetShell
             case CommandIds.ResetLayout:
                 ResetLayout();
                 break;
+            case CommandIds.CheckForUpdates:
+                OpenSettings(checkUpdates: true);
+                break;
             case CommandIds.ToggleAutostart:
                 ToggleAutostart();
                 break;
@@ -1189,17 +1212,19 @@ public sealed class WidgetShell
 
     // ---------------------------------------------------------------- settings
 
-    private void OpenSettings()
+    private void OpenSettings(bool checkUpdates = false)
     {
         try
         {
             if (_settingsWindow is not null)
             {
                 _settingsWindow.Activate();
+                if (checkUpdates) _settingsWindow.BeginUpdateCheck();
                 return;
             }
 
-            var window = new SettingsWindow(_settings, _weather);
+            var window = new SettingsWindow(
+                _settings, _weather, (info, report) => InstallUpdateAsync(info, report));
             window.Saved += (_, _) =>
             {
                 ApplyVisibility();
@@ -1211,6 +1236,7 @@ public sealed class WidgetShell
             window.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow = window;
             window.Activate();
+            if (checkUpdates) window.BeginUpdateCheck();
         }
         catch (Exception ex)
         {
@@ -1416,6 +1442,125 @@ public sealed class WidgetShell
         }
     }
 
+    // ----------------------------------------------------------------- updates
+
+    private async Task AutoUpdateStartupAsync()
+    {
+        // Give the widgets and tray time to come up before touching the network.
+        await Task.Delay(TimeSpan.FromSeconds(12));
+        if (_closing) return;
+        await AutoUpdateTickAsync();
+    }
+
+    private async Task AutoUpdateTickAsync()
+    {
+        if (_closing || !_settings.AutoUpdate) return;
+
+        try
+        {
+            var info = await UpdateService.CheckAsync(_http);
+            if (_closing) return;
+
+            if (info is null)
+            {
+                Log.Write($"update check: v{UpdateService.CurrentVersionText} is up to date");
+                return;
+            }
+
+            Log.Write($"update available: v{info.VersionText} ({info.AssetName}, checksum={info.ChecksumSource ?? "none"})");
+
+            if (!_settings.AutoUpdate) return;
+
+            if (string.IsNullOrEmpty(info.Sha256))
+            {
+                Log.Write("update skipped: release has no SHA-256 checksum");
+                return;
+            }
+
+            if (UpdateService.WasRecentAttempt(
+                    _settings.LastUpdateAttempt, info.VersionText, DateTime.UtcNow, UpdateService.AutoInstallRetryWindow))
+            {
+                Log.Write($"update skipped: v{info.VersionText} was attempted recently");
+                return;
+            }
+
+            if (_dragMode != DragMode.None)
+            {
+                Log.Write("update postponed: a widget is being dragged");
+                return;
+            }
+
+            await InstallUpdateAsync(info, progress: null);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("update check failed: " + ex.Message);
+        }
+    }
+
+    private async Task<bool> InstallUpdateAsync(UpdateInfo info, Action<string>? progress)
+    {
+        if (_closing) return false;
+        if (_updateInstalling) return true;
+
+        if (!await _updateGate.WaitAsync(0))
+        {
+            progress?.Invoke("Another update check is already in progress.");
+            return false;
+        }
+
+        try
+        {
+            if (string.IsNullOrEmpty(info.Sha256))
+            {
+                progress?.Invoke("This release does not publish an installer checksum.");
+                return false;
+            }
+
+            progress?.Invoke($"Downloading WidgetDesk {info.VersionText}\u2026");
+
+            var lastPercent = -1;
+            var downloadProgress = new Progress<double>(value =>
+            {
+                var percent = (int)Math.Round(Math.Clamp(value, 0, 1) * 100);
+                if (percent == lastPercent) return;
+                lastPercent = percent;
+                progress?.Invoke($"Downloading WidgetDesk {info.VersionText}\u2026 {percent}%");
+            });
+
+            using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            var installer = await UpdateService.DownloadAsync(
+                _http, info, downloadProgress, ct: downloadTimeout.Token);
+            if (_closing) return false;
+
+            Log.Write($"update ready: {info.AssetName} v{info.VersionText}, SHA-256 verified ({info.ChecksumSource})");
+
+            // Record the attempt before launching the installer so a failed
+            // install/relaunch cannot turn into an update loop.
+            _settings.LastUpdateAttempt = UpdateService.FormatAttempt(info.VersionText, DateTime.UtcNow);
+            SettingsStore.Save(_settings);
+
+            _updateInstalling = true;
+            progress?.Invoke($"Installing WidgetDesk {info.VersionText}\u2026");
+            UpdateService.StartInstaller(installer);
+            Log.Write($"update installer started: {Path.GetFileName(installer)}; exiting v{UpdateService.CurrentVersionText}");
+
+            ExitApp();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _updateInstalling = false;
+            Log.Write("update install failed: " + ex);
+            progress?.Invoke("Update failed: " + ex.Message);
+            return false;
+        }
+        finally
+        {
+            _updateGate.Release();
+        }
+    }
+
     // -------------------------------------------------------------------- exit
 
     private void ExitApp()
@@ -1427,6 +1572,7 @@ public sealed class WidgetShell
         _audioTick.Stop();
         _trim.Stop();
         _guard.Stop();
+        _updateCheck.Stop();
         _tray?.Dispose();
         _tray = null;
 

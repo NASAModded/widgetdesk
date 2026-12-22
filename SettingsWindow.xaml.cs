@@ -13,16 +13,23 @@ public sealed partial class SettingsWindow : Window
     private readonly AppSettings _settings;
     private readonly WeatherService _weather;
     private readonly AiService _ai = new();
+    private readonly Func<UpdateInfo, Action<string>, Task<bool>>? _installUpdate;
     private bool _loadingModels;
+    private bool _checkingUpdates;
 
-    public SettingsWindow(AppSettings settings, WeatherService weather)
+    public SettingsWindow(
+        AppSettings settings,
+        WeatherService weather,
+        Func<UpdateInfo, Action<string>, Task<bool>>? installUpdate = null)
     {
         InitializeComponent();
 
         _settings = settings;
         _weather = weather;
+        _installUpdate = installUpdate;
 
         Title = "WidgetDesk settings";
+        VersionText.Text = "Version " + UpdateService.CurrentVersionText;
 
         // Same acrylic material as the widgets: blurred wallpaper, light tint.
         if (AcrylicBackdrop.IsSupported)
@@ -39,6 +46,7 @@ public sealed partial class SettingsWindow : Window
 
         UnitsBox.SelectedIndex = settings.UseFahrenheit ? 1 : 0;
         StartupSwitch.IsOn = settings.StartWithWindows;
+        AutoUpdateSwitch.IsOn = settings.AutoUpdate;
 
         AppWindow.ResizeClient(new SizeInt32(540, 820));
 
@@ -224,6 +232,7 @@ public sealed partial class SettingsWindow : Window
 
             _settings.UseFahrenheit = UnitsBox.SelectedIndex == 1;
             _settings.StartWithWindows = StartupSwitch.IsOn;
+            _settings.AutoUpdate = AutoUpdateSwitch.IsOn;
 
             _settings.AiProvider = ProviderName(ProviderBox.SelectedIndex);
             _settings.AiBaseUrl = AiBaseUrlBox.Text.Trim();
@@ -278,4 +287,73 @@ public sealed partial class SettingsWindow : Window
     };
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
+
+    // ---------------------------------------------------------------- updates
+
+    /// <summary>Runs a manual update check; used by the tray's "Check for updates".</summary>
+    public void BeginUpdateCheck() =>
+        DispatcherQueue.TryEnqueue(async () => await CheckForUpdatesAsync());
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) =>
+        await CheckForUpdatesAsync();
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_checkingUpdates)
+        {
+            return;
+        }
+
+        if (_installUpdate is null)
+        {
+            StatusText.Text = "Updates are not available in this build.";
+            return;
+        }
+
+        _checkingUpdates = true;
+        CheckUpdatesButton.IsEnabled = false;
+        StatusText.Text = "Checking for updates…";
+
+        try
+        {
+            using var http = UpdateService.CreateHttpClient();
+            var info = await UpdateService.CheckAsync(http);
+
+            if (info is null)
+            {
+                StatusText.Text = $"WidgetDesk {UpdateService.CurrentVersionText} is up to date.";
+                return;
+            }
+
+            if (info.Sha256 is null)
+            {
+                StatusText.Text =
+                    $"WidgetDesk {info.VersionText} is available, but its release has no SHA-256 checksum. " +
+                    "Download it from GitHub.";
+                return;
+            }
+
+            StatusText.Text = $"Downloading WidgetDesk {info.VersionText}…";
+            void Report(string message) =>
+                DispatcherQueue.TryEnqueue(() => StatusText.Text = message);
+
+            var started = await _installUpdate(info, Report);
+            if (!started)
+            {
+                StatusText.Text =
+                    $"Could not start the update to WidgetDesk {info.VersionText} right now. " +
+                    "Try again in a moment.";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Update check failed: " + ex.Message;
+            Log.Write("manual update check failed: " + ex);
+        }
+        finally
+        {
+            _checkingUpdates = false;
+            CheckUpdatesButton.IsEnabled = true;
+        }
+    }
 }

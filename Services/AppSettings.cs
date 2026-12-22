@@ -18,6 +18,13 @@ public sealed class AppSettings
     public int? MusicX { get; set; }
     public int? MusicY { get; set; }
     public bool StartWithWindows { get; set; } = true;
+    public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>
+    /// "<version>|<iso-8601 utc>" of the last automatic install attempt. Used to
+    /// avoid an install/relaunch loop when the installer does not replace the app.
+    /// </summary>
+    public string? LastUpdateAttempt { get; set; }
     public bool ShowMouse { get; set; } = true;
     public bool ShowVolume { get; set; } = true;
     public bool ShowStreamDeck { get; set; } = true;

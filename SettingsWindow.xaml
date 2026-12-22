@@ -18,9 +18,16 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock
-            Text="WidgetDesk"
-            Style="{StaticResource TitleTextBlockStyle}" />
+        <Grid>
+            <TextBlock
+                Text="WidgetDesk"
+                Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock
+                x:Name="VersionText"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
 
         <TextBox
             x:Name="CityBox"
@@ -37,12 +44,25 @@
             <ComboBoxItem Content="Fahrenheit (°F)" />
         </ComboBox>
 
-        <ToggleSwitch
-            x:Name="StartupSwitch"
-            Grid.Row="3"
-            Header="Start with Windows"
-            OnContent="On"
-            OffContent="Off" />
+        <Grid Grid.Row="3" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ToggleSwitch
+                x:Name="StartupSwitch"
+                Header="Start with Windows"
+                OnContent="On"
+                OffContent="Off" />
+
+            <ToggleSwitch
+                x:Name="AutoUpdateSwitch"
+                Grid.Column="1"
+                Header="Automatic updates"
+                OnContent="On"
+                OffContent="Off" />
+        </Grid>
 
         <ComboBox
             x:Name="ProviderBox"
@@ -107,17 +127,32 @@
             TextWrapping="Wrap"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-        <StackPanel
-            Grid.Row="9"
-            Orientation="Horizontal"
-            Spacing="8"
-            HorizontalAlignment="Right">
-            <Button Content="Cancel" Click="Cancel_Click" />
+        <Grid Grid.Row="9" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                x:Name="CheckUpdatesButton"
+                Grid.Column="0"
+                AutomationProperties.Name="Check for updates"
+                Click="CheckUpdates_Click">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE895;" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock Text="Check for updates" />
+                </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2" Content="Cancel" Click="Cancel_Click" />
             <Button
                 x:Name="SaveButton"
+                Grid.Column="3"
                 Content="Save"
                 Style="{StaticResource AccentButtonStyle}"
                 Click="Save_Click" />
-        </StackPanel>
+        </Grid>
     </Grid>
 </Window>

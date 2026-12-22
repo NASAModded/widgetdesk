@@ -110,6 +110,7 @@ internal sealed class TrayIcon : IDisposable
         AppendMenu(menu, MF_SEPARATOR, IntPtr.Zero, string.Empty);
         AppendMenu(menu, MF_STRING, (IntPtr)CommandIds.RefreshWeather, "Refresh weather");
         AppendMenu(menu, MF_STRING, (IntPtr)CommandIds.ResetLayout, "Reset layout");
+        AppendMenu(menu, MF_STRING, (IntPtr)CommandIds.CheckForUpdates, "Check for updates\u2026");
         AppendMenu(menu, MF_STRING | (StartWithWindows ? MF_CHECKED : 0), (IntPtr)CommandIds.ToggleAutostart, "Start with Windows");
         AppendMenu(menu, MF_SEPARATOR, IntPtr.Zero, string.Empty);
         AppendMenu(menu, MF_STRING, (IntPtr)CommandIds.Exit, "Exit");
@@ -165,4 +166,5 @@ internal static class CommandIds
     public const int ToggleStreamDeck = 11;
     public const int ToggleAi = 12;
     public const int ToggleAudio = 13;
+    public const int CheckForUpdates = 14;
 }

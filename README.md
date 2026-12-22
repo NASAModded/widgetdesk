@@ -1,5 +1,8 @@
 # WidgetDesk
 
+[![Latest release](https://img.shields.io/github/v/release/NASAModded/widgetdesk?label=release)](https://github.com/NASAModded/widgetdesk/releases/latest)
+[![Release workflow](https://github.com/NASAModded/widgetdesk/actions/workflows/release.yml/badge.svg)](https://github.com/NASAModded/widgetdesk/actions/workflows/release.yml)
+
 Eight independent desktop widgets for Windows 11, built with **WinUI 3** (Windows
 App SDK) and the same **acrylic** material the Windows 11 Start menu uses. Each
 one sits on the desktop behind your apps, can be resized, moves on its own, snaps
@@ -31,9 +34,10 @@ to its neighbours, stacks like an iOS widget, and starts with Windows.
 - **Stack** — drag one widget onto another (at least ~35% overlap). They become
   one card; the widget you dropped onto stays in front and a `‹ 1 / 2 › ×` badge
   appears. **Swipe left/right** — or use the chevrons — to page through it with an
-  iOS-style content fade — the card stays put while its content fades and slides out, then the next fades in. Click the **×** (or
-  right-click ▸ Remove from stack) to pull the current widget back out. Moving or
-  resizing a stack affects the whole group.
+  iOS-style content fade: the card stays put while its content fades and slides
+  out, then the next fades in. Click the **×** (or right-click ▸ Remove from
+  stack) to pull the current widget back out. Moving or resizing a stack affects
+  the whole group.
 - **Right-click** a card for settings, per-widget toggles, unstack, reset layout,
   autostart and exit. **Widgets ▸** toggles each one.
 - **Tray icon** mirrors the menu, so hidden widgets can be restored.
@@ -128,14 +132,47 @@ visibly blurred through it, no hard outline, generous padding, standard controls
   acrylic samples the desktop. Hidden stack members are disabled as well as
   hidden so their input islands cannot swallow clicks.
 
-## Install / run
+## Install
+
+Download the latest installer from
+**[GitHub Releases](https://github.com/NASAModded/widgetdesk/releases/latest)**:
 
 ```
-%LOCALAPPDATA%\Programs\WidgetDesk\WidgetDesk.exe
+WidgetDesk-Setup-<version>.exe
 ```
 
-A Start Menu shortcut is created for it, and it registers in
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (`--startup`).
+- **Per-user install** into `%LOCALAPPDATA%\Programs\WidgetDesk`; no administrator
+  rights required.
+- Creates a Start Menu shortcut, an optional desktop shortcut, an uninstaller,
+  and registers WidgetDesk in **Settings ▸ Apps ▸ Installed apps**.
+- Settings, layout and stacks live in `%LOCALAPPDATA%\WidgetDesk\settings.json`
+  and survive updates and uninstalls. The first launch enables *Start with
+  Windows* (toggle it in widget settings or the tray menu).
+- Check the installer against `SHA256SUMS.txt` on the release page. The installer
+  is not code-signed yet, so SmartScreen may show *Windows protected your PC*;
+  choose **More info ▸ Run anyway** if you trust this repository.
+
+## Automatic updates
+
+WidgetDesk keeps itself up to date from this repository's GitHub Releases:
+
+- **Checks** — shortly after launch (12 seconds) and every 6 hours. Turn it off
+  with **Automatic updates** in widget settings; it is on by default.
+- **Feed** — the `SHA256SUMS.txt` asset of the latest release
+  (`github.com/NASAModded/widgetdesk/releases/latest/download/SHA256SUMS.txt`).
+  No API token is needed and update checks are not subject to GitHub's
+  unauthenticated API rate limit.
+- **Install** — when a newer version exists, WidgetDesk downloads
+  `WidgetDesk-Setup-<version>.exe` to `%LOCALAPPDATA%\WidgetDesk\updates`,
+  verifies its SHA-256, and starts the installer silently. The installer closes
+  the old instance, updates in place, and launches the new version. Layout and
+  settings are preserved.
+- **Manual check** — **Tray icon ▸ Check for updates…**, right-click a widget ▸
+  **Check for updates…**, or **Widget settings ▸ Check for updates**.
+- **Safety** — the installer URL is pinned to the release tag and only GitHub
+  over HTTPS is accepted. Releases without a checksum are never installed
+  automatically. A failed install of the same version is not retried for 24
+  hours, preventing update loops.
 
 ### Build from source
 
@@ -146,13 +183,40 @@ Requires the .NET 8 SDK. The app is self-contained.
 .\build.ps1 -NoInstall # publish to .\dist only
 ```
 
+### Build the installer
+
+Requires the .NET 8 SDK and Inno Setup 6 or 7 (`ISCC.exe`). The packaging script
+runs the unit tests, publishes the self-contained app, compiles the installer,
+and writes SHA-256 checksums:
+
+```powershell
+.\installer\build-installer.ps1
+# -> artifacts\WidgetDesk-Setup-<version>.exe
+# -> artifacts\SHA256SUMS.txt
+```
+
+Releases are built by
+[`.github/workflows/release.yml`](.github/workflows/release.yml). Bump
+`<Version>` in `WidgetDesk.csproj`, commit, then push a matching tag:
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow verifies the tag matches `<Version>`, runs `UpdateTests` and
+`SnapTests`, builds the installer on `windows-latest`, and publishes a GitHub
+Release with the installer and `SHA256SUMS.txt` attached. Tags must be
+`v<major>.<minor>.<patch>` (three numeric parts).
+
 ### Tests
 
 ```powershell
-cd tests\SnapTests;  dotnet run -c Release   # alignment geometry (8 checks)
-cd tests\AudioTests; dotnet run -c Release   # Core Audio devices/volume/sessions
-cd tests\MacroTests; dotnet run -c Release   # sends CTRL+C after a 5s delay
-cd tests\AiTests;    dotnet run -c Release   # provider/model resolution (12 checks)
+cd tests\UpdateTests; dotnet run -c Release  # update feed, checksum and download checks
+cd tests\SnapTests;   dotnet run -c Release  # alignment geometry (8 checks)
+cd tests\AudioTests;  dotnet run -c Release  # Core Audio devices/volume/sessions
+cd tests\MacroTests;  dotnet run -c Release  # sends CTRL+C after a 5s delay
+cd tests\AiTests;     dotnet run -c Release  # provider/model resolution (12 checks)
 ```
 
 ## How it works
@@ -170,6 +234,9 @@ cd tests\AiTests;    dotnet run -c Release   # provider/model resolution (12 che
   before sending.
 - **AI**: OpenAI / Anthropic / Gemini / OpenRouter / OpenCode / compatible
   clients, with live `/models` discovery.
+- **Updates**: `UpdateService` reads the latest release's checksum manifest,
+  downloads and hashes the installer, then hands off to the Inno Setup installer
+  in silent mode (close the old process, no reboot, relaunch the new build).
 
 **Memory**: eight acrylic surfaces cost roughly 60–120 MB idle, with peaks around
 250 MB while caches are hot; a two-minute `EmptyWorkingSet` timer returns pages.
@@ -186,11 +253,23 @@ cd tests\AiTests;    dotnet run -c Release   # provider/model resolution (12 che
   be public even when chat keys are restricted.
 - Positions are stored in physical pixels; DPI changes are handled on
   `WM_DPICHANGED`.
+- The installer is unsigned, so SmartScreen shows an unknown-publisher warning
+  on first download. Automatic updates are still checked against the release's
+  published SHA-256.
 
 ## Uninstall
 
+Use **Settings ▸ Apps ▸ Installed apps ▸ WidgetDesk ▸ Uninstall**, or run:
+
 ```powershell
-Remove-Item "$env:LOCALAPPDATA\Programs\WidgetDesk" -Recurse
-Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\WidgetDesk.lnk"
-Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name WidgetDesk
+& "$env:LOCALAPPDATA\Programs\WidgetDesk\unins000.exe"
+```
+
+The uninstaller stops WidgetDesk, removes the program files, Start Menu/desktop
+shortcuts, the autostart entry and cached update downloads. Your settings and
+layout in `%LOCALAPPDATA%\WidgetDesk\` are kept; delete that folder too for a
+clean removal:
+
+```powershell
+Remove-Item "$env:LOCALAPPDATA\WidgetDesk" -Recurse
 ```
